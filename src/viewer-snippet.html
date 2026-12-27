@@ -1,0 +1,101 @@
+<!-- Gulfline "View in 3D". Shows a still image; the 3D viewer loads only after a click.
+     On a product page, set data-model to the .glb address and the img src to its poster. -->
+<div class="view3d" data-model="shackle.glb" data-alt="3D model of a screw pin anchor shackle. Drag to rotate.">
+  <div class="view3d_stage">
+    <img class="view3d_poster" src="shackle-poster.webp" width="1200" height="900" alt="Galvanized screw pin anchor shackle with an orange pin head">
+    <p class="view3d_status" role="status"></p>
+  </div>
+  <button class="view3d_button" type="button" aria-expanded="false" hidden>View in 3D</button>
+  <p class="view3d_caption" hidden>Sample 3D model made for this demo. Drag to rotate, scroll or pinch to zoom.</p>
+</div>
+<style>
+.view3d{font-family:Inter,Arial,sans-serif;color:#22303C}
+.view3d_stage{position:relative;height:420px;border-radius:4px;overflow:hidden;background:#EEF2F5}
+.view3d_poster{display:block;width:100%;height:100%;object-fit:contain}
+.view3d model-viewer{position:absolute;inset:0;width:100%;height:100%;--poster-color:transparent}
+.view3d.is-ready .view3d_poster{visibility:hidden}
+.view3d_status{position:absolute;left:12px;bottom:12px;margin:0;padding:6px 12px;border-radius:4px;background:#0B1F33;color:#fff;font-size:14px;line-height:1.5}
+.view3d_status:empty{display:none}
+.view3d_button{min-height:48px;margin-top:16px;padding:0 24px;border:2px solid #FF7A1A;border-radius:4px;background:#FF7A1A;color:#0B1F33;font:600 16px/1.2 Inter,Arial,sans-serif;cursor:pointer}
+.view3d_button:hover{background:#FF9142;border-color:#FF9142}
+.view3d_button:focus-visible,.view3d model-viewer:focus-visible{outline:3px solid #0B5CAD;outline-offset:3px}
+.view3d_button[aria-expanded=true]{background:transparent;border-color:#0B1F33}
+.view3d_button[aria-expanded=true]:hover{background:#EEF2F5}
+.view3d_caption{margin:12px 0 0;color:#51616F;font-size:14px;line-height:1.5}
+.view3d [hidden]{display:none}
+@media(max-width:767px){.view3d_stage{height:320px}}
+</style>
+<script>
+(() => {
+  const VIEWER = 'https://ajax.googleapis.com/ajax/libs/model-viewer/4.4.0/model-viewer.min.js';
+  let library;
+
+  // The decoder sits beside the model. It unpacks the compressed file.
+  function loadLibrary(modelUrl) {
+    library ??= new Promise((resolve, reject) => {
+      self.ModelViewerElement = { meshoptDecoderLocation: new URL('meshopt-decoder.js', modelUrl).href };
+      const script = document.createElement('script');
+      script.type = 'module';
+      script.src = VIEWER;
+      script.onload = resolve;
+      script.onerror = () => { library = undefined; script.remove(); reject(new Error('viewer blocked')); };
+      document.head.append(script);
+    });
+    return library;
+  }
+
+  for (const root of document.querySelectorAll('.view3d:not([data-ready])')) {
+    root.dataset.ready = '';
+    const find = name => root.querySelector('.view3d_' + name);
+    const stage = find('stage'), status = find('status'), button = find('button'), caption = find('caption');
+    const modelUrl = new URL(root.dataset.model, document.baseURI).href;
+    let viewer = null, open = false;
+
+    function close(message = '') {
+      open = false;
+      viewer?.remove();
+      viewer = null;
+      root.classList.remove('is-ready');
+      status.textContent = message;
+      caption.hidden = true;
+      button.textContent = 'View in 3D';
+      button.setAttribute('aria-expanded', 'false');
+    }
+
+    async function show() {
+      open = true;
+      status.textContent = 'Loading 3D view…';
+      button.textContent = 'Close 3D view';
+      button.setAttribute('aria-expanded', 'true');
+      const failed = 'The 3D view could not load. Please try again.';
+      try { await loadLibrary(modelUrl); } catch { if (open) close(failed); return; }
+      if (!open || viewer) return;
+
+      const view = viewer = document.createElement('model-viewer');
+      const settings = {
+        src: modelUrl, alt: root.dataset.alt, poster: find('poster').currentSrc,
+        'camera-controls': '', 'touch-action': 'pan-y', 'camera-orbit': '35deg 72deg auto',
+        'shadow-intensity': '1', exposure: '1', 'environment-image': 'neutral', 'interaction-prompt': 'auto',
+      };
+      if (!matchMedia('(prefers-reduced-motion: reduce)').matches) settings['auto-rotate'] = '';
+      for (const [name, value] of Object.entries(settings)) view.setAttribute(name, value);
+      view.addEventListener('load', () => {
+        if (view !== viewer) return;
+        root.classList.add('is-ready');
+        status.textContent = '';
+        caption.hidden = false;
+      });
+      view.addEventListener('error', () => { if (view === viewer) close(failed); });
+      stage.append(view);
+    }
+
+    button.addEventListener('click', () => open ? close() : show());
+    root.addEventListener('keydown', event => {
+      if (event.key !== 'Escape' || !open) return;
+      close();
+      button.focus();
+    });
+    button.hidden = false;
+  }
+})();
+</script>
