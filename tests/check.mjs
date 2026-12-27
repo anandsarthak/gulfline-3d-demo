@@ -1,6 +1,6 @@
 // Test the live product page and 3D viewer, then write tests/REPORT.md.
 // Usage: node tests/check.mjs
-// PRODUCT_URL and DEMO_URL test other addresses. CHROME_PATH uses an installed Chrome.
+// PRODUCT_URL, PLAIN_URL and DEMO_URL test other addresses. CHROME_PATH uses an installed Chrome.
 // BROWSERS=chromium runs one browser. LIGHTHOUSE=off skips the page-speed run.
 import { execFile } from 'node:child_process';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
@@ -10,6 +10,7 @@ import { chromium, webkit } from 'playwright';
 
 const env = process.env;
 const PRODUCT = env.PRODUCT_URL ?? 'https://gulfline-rigging-supply.webflow.io/products/screw-pin-anchor-shackle';
+const PLAIN = env.PLAIN_URL ?? 'https://gulfline-rigging-supply.webflow.io/products/four-leg-grade-100-chain-sling';
 const DEMO = env.DEMO_URL ?? 'https://anandsarthak.github.io/gulfline-3d-demo/demo.html';
 const BROWSERS = (env.BROWSERS ?? 'chromium,webkit').split(',');
 const SIZES = { desktop: { width: 1280, height: 860 }, mobile: { width: 390, height: 844 } };
@@ -138,17 +139,27 @@ async function checkSizes() {
   }
 }
 
+async function lighthouse(url) {
+  const output = here('lighthouse.json'), scores = [];
+  for (let run = 0; run < 3; run++) {
+    await promisify(execFile)('npx', ['lighthouse', url, '--quiet', '--only-categories=performance',
+      '--output=json', `--output-path=${output}`, '--chrome-flags=--headless=new --no-sandbox'],
+      { env: { ...env, CHROME_PATH: env.CHROME_PATH ?? chromium.executablePath() } });
+    scores.push(Math.round(JSON.parse(await readFile(output, 'utf8')).categories.performance.score * 100));
+  }
+  await rm(output);
+  return scores.sort((a, b) => a - b)[1];
+}
+
+// Scores on a shared test machine are lower than Google's, so compare with a
+// similar product page that has no 3D button.
 async function checkSpeed() {
   const drop = PAGESPEED.before - PAGESPEED.after;
   record('Page speed', 'PageSpeed (mobile) dropped by 2 points or less', drop <= 2, `${PAGESPEED.before} before, ${PAGESPEED.after} after`);
   if (env.LIGHTHOUSE === 'off') return;
-  const output = here('lighthouse.json');
-  await promisify(execFile)('npx', ['lighthouse', PRODUCT, '--quiet', '--only-categories=performance',
-    '--output=json', `--output-path=${output}`, '--chrome-flags=--headless=new --no-sandbox'],
-    { env: { ...env, CHROME_PATH: env.CHROME_PATH ?? chromium.executablePath() } });
-  const score = Math.round(JSON.parse(await readFile(output, 'utf8')).categories.performance.score * 100);
-  await rm(output);
-  record('Page speed', 'Fresh Lighthouse run (mobile) is within 2 points of the first score', PAGESPEED.before - score <= 2, `${score}`);
+  const plain = await lighthouse(PLAIN), with3D = await lighthouse(PRODUCT);
+  record('Page speed', 'Lighthouse (mobile, middle of 3 runs) is within 2 points of a page with no 3D button',
+    plain - with3D <= 2, `${with3D} with the button, ${plain} without`);
 }
 
 await mkdir(here('screenshots'), { recursive: true });
