@@ -5,11 +5,13 @@
   "scripts": {
     "model": ".venv/bin/python src/make_shackle.py",
     "convert": ".venv/bin/python src/cad_to_glb.py",
-    "pages": "node src/build_pages.mjs"
+    "pages": "node src/build_pages.mjs",
+    "test": "node tests/check.mjs"
   },
   "devDependencies": {
     "@gltf-transform/cli": "4.5.1",
     "@google/model-viewer": "4.4.0",
+    "lighthouse": "13.9.1",
     "meshoptimizer": "1.3.0",
     "playwright": "1.66.1",
     "three": "0.183.2"

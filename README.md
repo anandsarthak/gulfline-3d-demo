@@ -55,3 +55,12 @@ Chromium: run `npx playwright install chromium` first, or set `CHROME_PATH` to a
 installed Chrome.
 
 Edit the snippet in `src/viewer-snippet.html`, not in `dist/`.
+
+## Test
+
+    npm test
+
+This opens the live product page and demo in Chromium and WebKit (the engine
+behind Safari), then writes `tests/REPORT.md` and `tests/screenshots/`. Run
+`npx playwright install chromium webkit` first. GitHub also runs it after each
+publish and saves the results here.
