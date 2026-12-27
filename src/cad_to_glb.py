@@ -95,8 +95,8 @@ def glb_stats(path: Path) -> tuple[int, float]:
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--look", choices=LOOKS, default="orange-pin", help="finish of the bow and pin")
-    ap.add_argument("--tolerance", type=float, default=0.06, help="largest gap from the CAD surface, mm")
-    ap.add_argument("--angle", type=float, default=0.22, help="largest turn between triangles, radians")
+    ap.add_argument("--tolerance", type=float, default=0.1, help="largest gap from the CAD surface, mm")
+    ap.add_argument("--angle", type=float, default=0.33, help="largest turn between triangles, radians")
     args = ap.parse_args()
     times: list[tuple[str, float]] = []
     mark = time.perf_counter()

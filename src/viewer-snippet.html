@@ -30,10 +30,20 @@
   const VIEWER = 'https://ajax.googleapis.com/ajax/libs/model-viewer/4.4.0/model-viewer.min.js';
   let library;
 
+  // Start a download now, so it runs alongside the viewer instead of after it.
+  function preload(href, as) {
+    const link = Object.assign(document.createElement('link'), { rel: 'preload', as, href });
+    if (as === 'fetch') link.crossOrigin = 'anonymous';
+    document.head.append(link);
+  }
+
   // The decoder sits beside the model. It unpacks the compressed file.
   function loadLibrary(modelUrl) {
     library ??= new Promise((resolve, reject) => {
-      self.ModelViewerElement = { meshoptDecoderLocation: new URL('meshopt-decoder.js', modelUrl).href };
+      const decoder = new URL('meshopt-decoder.js', modelUrl).href;
+      self.ModelViewerElement = { meshoptDecoderLocation: decoder };
+      preload(decoder, 'script');
+      preload(modelUrl, 'fetch');
       const script = document.createElement('script');
       script.type = 'module';
       script.src = VIEWER;
@@ -86,6 +96,10 @@
         caption.hidden = false;
       });
       view.addEventListener('error', () => { if (view === viewer) close(failed); });
+      // The viewer's own centre marker blocks drags that start on it. An empty one doesn't.
+      const marker = document.createElement('span');
+      marker.slot = 'pan-target';
+      view.append(marker);
       stage.append(view);
     }
 
